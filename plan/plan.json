@@ -1,38 +1,26 @@
 {
- "built_for": "1.0.0",
  "items": [
   {
-   "attempts": 1,
-   "fallback": false,
-   "hash": "1354d177c1ba2e9b",
+   "hash": "c2b8dca93e9717d1",
    "id": "templates",
    "issue": 1,
    "kind": "templates",
-   "models": [
-    "or-deepseek-v4-flash"
-   ],
    "name": "templates",
    "rules": [],
-   "status": "built",
-   "title": "Reply templates (7)"
+   "status": "todo",
+   "title": "Reply templates (6)"
   },
   {
-   "attempts": 3,
    "hash": "787b42499255f7c7",
    "id": "job:packing_report",
    "issue": 2,
    "kind": "job",
-   "models": [
-    "or-deepseek-v4-flash",
-    "or-deepseek-v4-flash",
-    "or-deepseek-v4-pro"
-   ],
    "name": "packing_report",
    "rules": [],
    "status": "unsupported",
    "title": "Schedule job packing_report (schedule.packing_report)"
   }
  ],
- "mold_version": "1.0.0",
+ "mold_version": "1.1.0",
  "removed": []
 }
