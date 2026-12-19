@@ -1,4 +1,4 @@
-version: 1.0.0
+version: 1.1.0
 client:
   name: Larkspur Pantry
   timezone: Europe/Dublin
@@ -186,6 +186,13 @@ params:
   name: approval_limit
   value: 30000
   comparison: at_or_above
+  versions:
+  - value: 30000
+    effective_from: '1970-01-01'
+    source: aoife.work.approval_limits_for_money
+  - value: 2000
+    effective_from: '2026-03-10'
+    source: brief
 - source: tomas.hint.office_customers
   name: office_prefix
   value: office-
@@ -193,8 +200,21 @@ params:
   name: cutoffs
   value:
     tue: Sunday 18:00
-    thu: Tuesday 18:00
+    thu: Tuesday 12:00
     sat: Thursday 18:00
+  versions:
+  - value:
+      tue: Sunday 18:00
+      thu: Tuesday 18:00
+      sat: Thursday 18:00
+    effective_from: '1970-01-01'
+    source: declan.work.kitchen_cutoff_deadlines
+  - value:
+      tue: Sunday 18:00
+      thu: Tuesday 12:00
+      sat: Thursday 18:00
+    effective_from: '2026-03-10'
+    source: brief
 rules:
 - source: roisin.work.duplicate_and_repeated_request
   id: R-merge-dup
@@ -326,7 +346,7 @@ rules:
   cite:
   - spoiled_items_complaint
   summary: Ask for a photo, no money moved
-- source: aoife.work.spoiled_items_complaint
+- source: brief
   id: R-spoiled
   priority: 33
   kind: ticket.created
@@ -339,15 +359,15 @@ rules:
     - fact: missing_line
       present: true
   then:
-  - money: credit
+  - money: refund
     calc: line_price
     approval: true
-  - reply: credit_issued
+  - reply: refund_issued
     vars: {}
   - status: solved
   cite:
   - spoiled_items_complaint
-  summary: 'Spoiled item with photo: store credit'
+  summary: 'Spoiled item with photo: refund to card'
 - source: roisin.work.escalation_to_person
   id: R-catchall
   priority: 99
@@ -396,7 +416,6 @@ effects:
     role: action.file
 approvals:
   param: approval_limit
-  comparison: at_or_above
   subject_template: 'Ticket {ticket_id} order {order_id}: {amount}'
   hold_template: approval_hold
   cite:
@@ -412,7 +431,7 @@ approvals:
     channel: '#office-orders'
     source: tomas.hint.office_customers
   channel: '#accounts'
-  source: aoife.work.approval_limits_for_money
+  source: brief
 handoff:
   status: open
   note_template: handoff_note
@@ -442,11 +461,15 @@ errors:
   max_retries: 3
 open_questions:
 - Format of weekly packing report
-- Is there a separate limit for store credits (only refunds stated)?
 - Which subscription id relates to a ticket (not in listed snapshot fields)?
-- 'warn: default: effect refund: required argument reason of payments_refund has no
-  source; set to ''refund'' (D79 marked default, check it)'
-- 'warn: default: effect credit: required argument reason of payments_issue_credit
-  has no source; set to ''credit'' (D79 marked default, check it)'
-- 'warn: rule R-merge-dup: replies come before the merge, which closes the item'
+- Approval limit of €20 stated for missing items; applied to all refunds incl. whole-order
+  and spoiled (confirm with Aoife)
+- 'Is ''Aoife''s approval'' satisfied by any #accounts approver?'
+- Spoiled-item refund now goes to the card; the credit effect is unused
 - 'warn: fact ''weeks_count'' is defined but never used'
+changelog:
+- version: 1.1.0
+  summary: 'Approval limit now €20 (strictly above) in #accounts; spoiled items with
+    photo refunded to card instead of credit; Thursday cutoff now Tuesday 12:00, all
+    from 2026-03-10'
+  source: brief

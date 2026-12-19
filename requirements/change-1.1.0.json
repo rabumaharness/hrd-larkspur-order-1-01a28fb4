@@ -1,0 +1,17 @@
+{
+ "changed": {
+  "approvals": [
+   "comparison",
+   "source"
+  ],
+  "params": [
+   "approval_limit",
+   "cutoffs"
+  ],
+  "rules": [
+   "R-spoiled"
+  ]
+ },
+ "class": "rule",
+ "data_release": true
+}
