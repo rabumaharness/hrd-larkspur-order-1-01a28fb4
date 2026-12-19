@@ -1,13 +1,19 @@
 {
+ "built_for": "1.1.0",
  "items": [
   {
+   "attempts": 1,
+   "fallback": false,
    "hash": "c2b8dca93e9717d1",
    "id": "templates",
    "issue": 1,
    "kind": "templates",
+   "models": [
+    "or-deepseek-v4-flash"
+   ],
    "name": "templates",
    "rules": [],
-   "status": "todo",
+   "status": "built",
    "title": "Reply templates (6)"
   },
   {
