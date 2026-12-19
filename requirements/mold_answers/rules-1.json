@@ -1,0 +1,323 @@
+{
+ "mold": {
+  "rules": [
+   {
+    "id": "R-merge-dup",
+    "priority": 5,
+    "kind": "ticket.created",
+    "when": {
+     "all": [
+      {
+       "path": "ticket.merged_into",
+       "missing": true
+      },
+      {
+       "path": "helpdesk.ticket_ids",
+       "present": true
+      },
+      {
+       "first_other": {
+        "path": "helpdesk.ticket_ids"
+       },
+       "than": {
+        "path": "payload.ticket_id"
+       },
+       "present": true
+      },
+      {
+       "fact": "intent",
+       "in": [
+        "missing_item",
+        "spoiled_item"
+       ]
+      }
+     ]
+    },
+    "then": [
+     {
+      "effect": "merge",
+      "args": {
+       "ticket_id": {
+        "path": "payload.ticket_id"
+       },
+       "into_ticket_id": {
+        "first_other": {
+         "path": "helpdesk.ticket_ids"
+        },
+        "than": {
+         "path": "payload.ticket_id"
+        }
+       }
+      }
+     },
+     {
+      "status": "closed"
+     }
+    ],
+    "cite": [
+     "duplicate_and_repeated_request"
+    ],
+    "summary": "Duplicate complaint merged into the earlier ticket",
+    "source": "roisin.work.duplicate_and_repeated_request"
+   },
+   {
+    "id": "R-address",
+    "priority": 20,
+    "kind": "ticket.created",
+    "when": {
+     "all": [
+      {
+       "fact": "intent",
+       "eq": "change_address"
+      },
+      {
+       "fact": "new_address",
+       "present": true
+      },
+      {
+       "box_open": {
+        "day": {
+         "lit": "tue"
+        },
+        "cutoffs": {
+         "param": "cutoffs"
+        }
+       },
+       "eq": true
+      }
+     ]
+    },
+    "then": [
+     {
+      "effect": "update_address",
+      "args": {
+       "address": {
+        "fact": "new_address"
+       }
+      }
+     },
+     {
+      "reply": "address_changed",
+      "vars": {}
+     },
+     {
+      "status": "solved"
+     }
+    ],
+    "cite": [
+     "kitchen_cutoff_deadlines"
+    ],
+    "summary": "Address updated before cutoff",
+    "source": "declan.work.kitchen_cutoff_deadlines",
+    "default": true,
+    "reason": "Delivery day not in snapshot; tue assumed, please confirm"
+   },
+   {
+    "id": "R-address-hand",
+    "priority": 21,
+    "kind": "ticket.created",
+    "when": {
+     "fact": "intent",
+     "eq": "change_address"
+    },
+    "then": [
+     {
+      "handoff": "address change late or no address stated"
+     }
+    ],
+    "cite": [
+     "kitchen_cutoff_deadlines"
+    ],
+    "summary": "Address change needs a person",
+    "source": "declan.work.kitchen_cutoff_deadlines"
+   },
+   {
+    "id": "R-whole-order",
+    "priority": 30,
+    "kind": "ticket.created",
+    "when": {
+     "all": [
+      {
+       "fact": "intent",
+       "eq": "missing_item"
+      },
+      {
+       "fact": "whole_order_missing",
+       "eq": true
+      }
+     ]
+    },
+    "then": [
+     {
+      "money": "refund",
+      "calc": "whole_refund",
+      "approval": true
+     },
+     {
+      "reply": "refund_issued",
+      "vars": {}
+     },
+     {
+      "status": "solved"
+     }
+    ],
+    "cite": [
+     "missing_items_complaint"
+    ],
+    "summary": "Whole order missing: refund remaining",
+    "source": "aoife.work.missing_items_complaint"
+   },
+   {
+    "id": "R-missing-line",
+    "priority": 31,
+    "kind": "ticket.created",
+    "when": {
+     "all": [
+      {
+       "fact": "intent",
+       "eq": "missing_item"
+      },
+      {
+       "fact": "missing_line",
+       "present": true
+      }
+     ]
+    },
+    "then": [
+     {
+      "money": "refund",
+      "calc": "line_price",
+      "approval": true
+     },
+     {
+      "reply": "refund_issued",
+      "vars": {}
+     },
+     {
+      "status": "solved"
+     }
+    ],
+    "cite": [
+     "missing_items_complaint"
+    ],
+    "summary": "Missing item refunded at meal price",
+    "source": "aoife.work.missing_items_complaint"
+   },
+   {
+    "id": "R-spoiled-nophoto",
+    "priority": 32,
+    "kind": "ticket.created",
+    "when": {
+     "all": [
+      {
+       "fact": "intent",
+       "eq": "spoiled_item"
+      },
+      {
+       "fact": "has_photo",
+       "eq": false
+      }
+     ]
+    },
+    "then": [
+     {
+      "reply": "ask_photo",
+      "vars": {}
+     },
+     {
+      "status": "pending"
+     }
+    ],
+    "cite": [
+     "spoiled_items_complaint"
+    ],
+    "summary": "Ask for a photo, no money moved",
+    "source": "aoife.work.spoiled_items_complaint"
+   },
+   {
+    "id": "R-spoiled",
+    "priority": 33,
+    "kind": "ticket.created",
+    "when": {
+     "all": [
+      {
+       "fact": "intent",
+       "eq": "spoiled_item"
+      },
+      {
+       "fact": "has_photo",
+       "eq": true
+      },
+      {
+       "fact": "missing_line",
+       "present": true
+      }
+     ]
+    },
+    "then": [
+     {
+      "money": "credit",
+      "calc": "line_price",
+      "approval": true
+     },
+     {
+      "reply": "credit_issued",
+      "vars": {}
+     },
+     {
+      "status": "solved"
+     }
+    ],
+    "cite": [
+     "spoiled_items_complaint"
+    ],
+    "summary": "Spoiled item with photo: store credit",
+    "source": "aoife.work.spoiled_items_complaint"
+   },
+   {
+    "id": "R-catchall",
+    "priority": 99,
+    "kind": "ticket.created",
+    "then": [
+     {
+      "handoff": "needs a person (skip/pause/cancel/swap lack subscription id, or unclear)"
+     }
+    ],
+    "cite": [
+     "escalation_to_person"
+    ],
+    "summary": "Catch-all hand-off",
+    "source": "roisin.work.escalation_to_person"
+   }
+  ],
+  "calcs": [
+   {
+    "name": "line_price",
+    "value": {
+     "pick": "missing_line",
+     "field": "price"
+    }
+   },
+   {
+    "name": "whole_refund",
+    "value": {
+     "path": "payments.remaining"
+    }
+   }
+  ],
+  "facts": [],
+  "params": [],
+  "derive": {}
+ },
+ "bind": {
+  "note": {
+   "channel": "#accounts"
+  },
+  "request_approval": {
+   "channel": "#accounts"
+  }
+ },
+ "caps": {
+  "refund": "payments.remaining"
+ }
+}
