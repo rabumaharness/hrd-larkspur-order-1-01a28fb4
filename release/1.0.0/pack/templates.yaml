@@ -1,0 +1,19 @@
+'Ticket {ticket_id} order {order_id}: {amount}': Thank you for your message. We have
+  handled it under our policy.
+address_changed: 'Thanks for letting us know! We updated your address before the cutoff
+  ({cutoffs} kitchen deadline). If this is a mistake, call us at {office_prefix}.
+  Policy: {cites} ({approval_limit}).'
+approval_hold: 'Your case is on hold for approval because the amount (${amount:money})
+  is above our limit ({approval_limit}). We''ll update you soon. Call {office_prefix}
+  if needed. Cutoffs: {cutoffs}. We''re here for you, {name}!'
+ask_photo: 'Could you send us a photo of the spoiled item? We haven''t refunded yet.
+  Policy: {cites} ({approval_limit}). Call {office_prefix} or check cutoff times:
+  {cutoffs}.'
+credit_issued: 'Thanks for the photo—we issued store credit for the spoiled item.
+  Policy: {cites} ({approval_limit}). Call {office_prefix} if you have questions.
+  Cutoff: {cutoffs}.'
+handoff_note: 'Reason: {reason}'
+packing_report_summary: Here's your packing report summary.
+refund_issued: 'We refunded you for the missing item at meal price. If your whole
+  order was missing, the rest is also refunded. Policy: {cites} ({approval_limit}).
+  Call us at {office_prefix} if needed. Cutoff: {cutoffs}.'

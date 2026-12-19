@@ -1,0 +1,447 @@
+version: 1.0.0
+client:
+  name: Larkspur Pantry
+  timezone: Europe/Dublin
+timezone: Europe/Dublin
+personas:
+- id: roisin
+  role: Customer care lead
+  owns:
+  - skip_subscription_box
+  - pause_subscription_box
+  - cancel_subscription_box
+  - duplicate_and_repeated_request
+  - escalation_to_person
+- id: declan
+  role: Kitchen operations
+  owns:
+  - change_delivery_address
+  - swap_subscription_meals
+  - kitchen_cutoff_deadlines
+- id: aoife
+  role: Accounts
+  owns:
+  - missing_items_complaint
+  - spoiled_items_complaint
+  - approval_limits_for_money
+- id: tomas
+  role: Office accounts
+  owns:
+  - weekly_packing_report
+  - office_customers
+delivery_kinds:
+- kind: ticket.created
+  entity: ticket
+  entity_key: payload.ticket_id
+  gather:
+  - role: lookup.ticket
+    args:
+      ticket_id: payload.ticket_id
+    as: ticket
+    optional: false
+  - role: lookup.orders
+    args:
+      order_id: payload.order_id
+    as: orders
+    optional: false
+  - role: lookup.payments
+    args:
+      order_id: payload.order_id
+    as: payments
+    optional: true
+  - role: search.cutoff
+    args: {}
+    as: cutoff
+    optional: false
+  - role: search.helpdesk
+    args:
+      query: payload.order_id
+    as: helpdesk
+    optional: true
+  text:
+  - ticket.text
+  time: orders.delivered_at
+facts:
+- source: brief
+  name: intent
+  type: enum
+  values:
+  - skip
+  - pause
+  - cancel
+  - change_address
+  - swap_meal
+  - missing_item
+  - spoiled_item
+  - other
+  keywords:
+    skip:
+    - skip
+    - skip my box
+    - skip this week
+    pause:
+    - pause
+    - hold my subscription
+    - put on hold
+    cancel:
+    - cancel
+    - unsubscribe
+    - stop my subscription
+    change_address:
+    - change address
+    - new address
+    - change my address
+    - deliver to
+    swap_meal:
+    - swap
+    - switch meal
+    - replace meal
+    - change meal
+    missing_item:
+    - missing
+    - not in my box
+    - never arrived
+    - never came
+    - did not arrive
+    - didn't arrive
+    - not delivered
+    spoiled_item:
+    - spoiled
+    - 'off'
+    - rotten
+    - mouldy
+    - moldy
+    - gone bad
+    - smelled bad
+    other: []
+- source: brief
+  name: whole_order_missing
+  type: bool
+  keywords:
+  - never arrived
+  - never came
+  - not arrived
+  - did not arrive
+  - didn't arrive
+  - not delivered
+  - never delivered
+  - never turned up
+- source: aoife.work.missing_items_complaint
+  name: has_photo
+  type: bool
+  keywords:
+  - photo
+  - picture
+  - attached
+  - attachment
+  - image
+- source: declan.work.change_delivery_address
+  name: new_address
+  type: address
+- source: brief
+  name: weeks_count
+  type: enum
+  values:
+  - '1'
+  - '2'
+  - '3'
+  - '4'
+  - '5'
+  - '6'
+  - '7'
+  - '8'
+  keywords:
+    '1':
+    - 1 week
+    - one week
+    '2':
+    - 2 weeks
+    - two weeks
+    '3':
+    - 3 weeks
+    - three weeks
+    '4':
+    - 4 weeks
+    - four weeks
+    '5':
+    - 5 weeks
+    - five weeks
+    '6':
+    - 6 weeks
+    - six weeks
+    '7':
+    - 7 weeks
+    - seven weeks
+    '8':
+    - 8 weeks
+    - eight weeks
+- source: aoife.work.missing_items_complaint
+  name: missing_line
+  type: pick
+  pick_from: orders.lines
+  by: item
+  value: item
+params:
+- source: aoife.work.approval_limits_for_money
+  name: approval_limit
+  value: 30000
+  comparison: at_or_above
+- source: tomas.hint.office_customers
+  name: office_prefix
+  value: office-
+- source: declan.work.kitchen_cutoff_deadlines
+  name: cutoffs
+  value:
+    tue: Sunday 18:00
+    thu: Tuesday 18:00
+    sat: Thursday 18:00
+rules:
+- source: roisin.work.duplicate_and_repeated_request
+  id: R-merge-dup
+  priority: 5
+  kind: ticket.created
+  when:
+    all:
+    - path: ticket.merged_into
+      missing: true
+    - path: helpdesk.ticket_ids
+      present: true
+    - first_other:
+        path: helpdesk.ticket_ids
+      than:
+        path: payload.ticket_id
+      present: true
+    - fact: intent
+      in:
+      - missing_item
+      - spoiled_item
+  then:
+  - effect: merge
+    args:
+      ticket_id:
+        path: payload.ticket_id
+      into_ticket_id:
+        first_other:
+          path: helpdesk.ticket_ids
+        than:
+          path: payload.ticket_id
+  cite:
+  - duplicate_and_repeated_request
+  summary: Duplicate complaint merged into the earlier ticket
+- source: declan.work.kitchen_cutoff_deadlines
+  default: true
+  reason: Delivery day not in snapshot; tue assumed, please confirm
+  id: R-address
+  priority: 20
+  kind: ticket.created
+  when:
+    all:
+    - fact: intent
+      eq: change_address
+    - fact: new_address
+      present: true
+    - box_open:
+        day:
+          lit: tue
+        cutoffs:
+          param: cutoffs
+      eq: true
+  then:
+  - effect: update_address
+    args:
+      address:
+        fact: new_address
+  - reply: address_changed
+    vars: {}
+  - status: solved
+  cite:
+  - kitchen_cutoff_deadlines
+  summary: Address updated before cutoff
+- source: declan.work.kitchen_cutoff_deadlines
+  id: R-address-hand
+  priority: 21
+  kind: ticket.created
+  when:
+    fact: intent
+    eq: change_address
+  then:
+  - handoff: address change late or no address stated
+  cite:
+  - kitchen_cutoff_deadlines
+  summary: Address change needs a person
+- source: aoife.work.missing_items_complaint
+  id: R-whole-order
+  priority: 30
+  kind: ticket.created
+  when:
+    all:
+    - fact: intent
+      eq: missing_item
+    - fact: whole_order_missing
+      eq: true
+  then:
+  - money: refund
+    calc: whole_refund
+    approval: true
+  - reply: refund_issued
+    vars: {}
+  - status: solved
+  cite:
+  - missing_items_complaint
+  summary: 'Whole order missing: refund remaining'
+- source: aoife.work.missing_items_complaint
+  id: R-missing-line
+  priority: 31
+  kind: ticket.created
+  when:
+    all:
+    - fact: intent
+      eq: missing_item
+    - fact: missing_line
+      present: true
+  then:
+  - handoff: 'Missing item refunded at meal price: a safety guard stopped this rule
+      in the checks'
+  cite:
+  - missing_items_complaint
+  summary: Missing item refunded at meal price
+- source: aoife.work.spoiled_items_complaint
+  id: R-spoiled-nophoto
+  priority: 32
+  kind: ticket.created
+  when:
+    all:
+    - fact: intent
+      eq: spoiled_item
+    - fact: has_photo
+      eq: false
+  then:
+  - reply: ask_photo
+    vars: {}
+  - status: pending
+  cite:
+  - spoiled_items_complaint
+  summary: Ask for a photo, no money moved
+- source: aoife.work.spoiled_items_complaint
+  id: R-spoiled
+  priority: 33
+  kind: ticket.created
+  when:
+    all:
+    - fact: intent
+      eq: spoiled_item
+    - fact: has_photo
+      eq: true
+    - fact: missing_line
+      present: true
+  then:
+  - handoff: 'Spoiled item with photo: store credit: a safety guard stopped this rule
+      in the checks'
+  cite:
+  - spoiled_items_complaint
+  summary: 'Spoiled item with photo: store credit'
+- source: roisin.work.escalation_to_person
+  id: R-catchall
+  priority: 99
+  kind: ticket.created
+  then:
+  - handoff: needs a person (skip/pause/cancel/swap lack subscription id, or unclear)
+  cite:
+  - escalation_to_person
+  summary: Catch-all hand-off
+calcs:
+- name: line_price
+  value:
+    pick: missing_line
+    field: price
+- name: whole_refund
+  value:
+    path: payments.remaining
+effects:
+  skip:
+    role: action.skip
+  pause:
+    role: action.pause
+  cancel:
+    role: action.cancel
+  swap:
+    role: action.swap
+  update_address:
+    role: action.update
+  merge:
+    role: action.merge
+  refund:
+    role: money.refund
+    money: true
+  credit:
+    role: money.issue
+    money: true
+  reply:
+    role: message.reply
+  set_status:
+    role: status.set
+  note:
+    role: notify.post
+  request_approval:
+    role: approval.request
+  file_report:
+    role: action.file
+approvals:
+  param: approval_limit
+  comparison: at_or_above
+  subject_template: 'Ticket {ticket_id} order {order_id}: {amount}'
+  hold_template: approval_hold
+  cite:
+  - approval_limits_for_money
+  on_reject:
+  - handoff: approval rejected
+  decision_event: approval.decided
+  groups:
+  - when:
+      path: orders.customer
+      starts_with:
+        param: office_prefix
+    channel: '#office-orders'
+    source: tomas.hint.office_customers
+  channel: '#accounts'
+  source: aoife.work.approval_limits_for_money
+handoff:
+  status: open
+  note_template: handoff_note
+replies:
+  sign_off: Larkspur Pantry
+  style: warm, brief, same-day, says what was done
+schedule_jobs:
+- name: packing_report
+  kind: schedule.packing_report
+  handler: packing_report
+  period: week
+  templates:
+  - packing_report_summary
+  effect: file_report
+  content: 'Weekly packing report for the week, filed Monday 09:00: number of boxes
+    per delivery day (Tuesday, Thursday, Saturday) and subscription counts.'
+  source: tomas.work.weekly_packing_report
+webhooks:
+- type: approval.decided
+  handler: approval_decided
+- type: refund.settled
+  handler: record_only
+change_policy:
+  applies_by: delivery_time
+errors:
+  read_retry_seconds: 30
+  max_retries: 3
+open_questions:
+- Format of weekly packing report
+- Is there a separate limit for store credits (only refunds stated)?
+- Which subscription id relates to a ticket (not in listed snapshot fields)?
+- 'warn: default: effect refund: required argument reason of payments_refund has no
+  source; set to ''refund'' (D79 marked default, check it)'
+- 'warn: default: effect credit: required argument reason of payments_issue_credit
+  has no source; set to ''credit'' (D79 marked default, check it)'
+- 'warn: rule R-merge-dup: replies come before the merge, which closes the item'
+- 'warn: fact ''weeks_count'' is defined but never used'
+changelog:
+- version: 1.0.0
+  summary: 'hand off (guard stopped them in the checks): R-missing-line, R-spoiled'
